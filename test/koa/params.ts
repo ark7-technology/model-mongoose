@@ -84,5 +84,38 @@ describe('koa.params', () => {
       errors[0].path.should.be.equal('body.email');
       errors[0].failed.should.be.equal('isEmail');
     });
+
+    it('should sanitize nested keys whose segments contain dots (escaped-key convention)', () => {
+      // The key syntax escapes a dot inside a segment: `body.profiles\.email`
+      // means the literal `profiles.email` field name, not two nested paths.
+      // Sanitizers like trim/toLowerCase must write back to the SAME value
+      // the getter read — currently they receive the raw key and write a
+      // phantom `profiles\` key instead.
+      const target = {
+        body: {
+          'profiles.email': '  Foo@Example.com ',
+        },
+      };
+
+      const errors = processValidators(
+        target,
+        [
+          {
+            key: 'body.profiles\\.email',
+            validators: [
+              validators.trim(),
+              validators.toLowerCase(),
+              validators.isEmail(),
+            ],
+          },
+        ],
+        target,
+      );
+
+      errors.should.be.empty();
+      target.body['profiles.email'].should.be.equal('foo@example.com');
+      // The phantom key must not exist.
+      target.body.should.not.have.property('profiles\\');
+    });
   });
 });

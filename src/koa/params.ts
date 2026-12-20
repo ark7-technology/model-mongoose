@@ -69,10 +69,15 @@ export function processValidators(
     const key = o.key.startsWith('~') ? o.key.substring(1) : o.key;
 
     for (const fn of o.validators) {
-      const value = dotty.get(newTarget, split(key));
+      // The split path applies the escaped-dot convention (a segment
+      // containing a literal dot is written `profiles\.email`). Passing the
+      // already-split array lets sanitizers (trim, toLowerCase, ...) write
+      // back to the real key instead of a phantom one.
+      const valuePath = split(key);
+      const value = dotty.get(newTarget, valuePath);
       let pass: any;
       try {
-        pass = fn(newTarget, key, value, root);
+        pass = fn(newTarget, valuePath, value, root);
       } catch (e) {
         // validator.js based validators (trim, isEmail, ...) throw on
         // non-string input (e.g. a MongoDB operator object sent where an
