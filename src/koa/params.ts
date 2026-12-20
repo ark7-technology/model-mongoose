@@ -70,7 +70,22 @@ export function processValidators(
 
     for (const fn of o.validators) {
       const value = dotty.get(newTarget, split(key));
-      const pass = fn(newTarget, key, value, root);
+      let pass: any;
+      try {
+        pass = fn(newTarget, key, value, root);
+      } catch (e) {
+        // validator.js based validators (trim, isEmail, ...) throw on
+        // non-string input (e.g. a MongoDB operator object sent where an
+        // email is expected). Record the failure instead of letting the
+        // exception escape the middleware chain as a 500.
+        errors.push({
+          path: o.key,
+          value,
+          failed: fn.name,
+          reason: e instanceof Error ? e.message : String(e),
+        });
+        break;
+      }
       if (pass === false || _.isString(pass)) {
         errors.push({
           path: o.key,
